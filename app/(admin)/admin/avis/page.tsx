@@ -59,7 +59,7 @@ export default function AdminAvis() {
               <p>
                 <strong className="text-base text-black">{l.profiles?.full_name || 'Élève'}</strong>
                 {' · '}
-                {l.courses?.title || 'Cours supprimé'}
+                {l.courses?.title || 'Avis général'}
                 {l.rating ? ` · ${l.rating}/5` : ''}
               </p>
               <p>{new Date(l.created_at).toLocaleDateString('fr-FR')}</p>

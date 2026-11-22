@@ -99,6 +99,7 @@ export default function Header() {
               {connecte && !estProf && <LienMenu href="/evaluations" className="nav-lien">Évaluations</LienMenu>}
               {connecte && <LienMenu href="/club" className="nav-lien">Club</LienMenu>}
               {connecte && !estProf && <LienMessages href="/messages" className="nav-lien" />}
+              {connecte && !estProf && <LienMenu href="/avis" className="nav-lien">Mon avis</LienMenu>}
               {estProf && (
                 <LienMenu href="/admin" className="nav-lien font-bold !text-royal">
                   Espace professeur

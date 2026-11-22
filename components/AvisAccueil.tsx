@@ -7,7 +7,7 @@ import { Avatar } from '@/components/ChatUI'
 
 type Avis = {
   id: string
-  course_id: string
+  course_id: string | null
   auteur: string
   rating: number | null
   content: string
@@ -119,7 +119,7 @@ export default function AvisAccueil() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-bold text-nuit">{a.auteur}</p>
                   <p className="truncate text-sm text-ardoise-texte">
-                    {cours[a.course_id] ? `${cours[a.course_id]} · ` : ''}
+                    {a.course_id && cours[a.course_id] ? `${cours[a.course_id]} · ` : ''}
                     {new Date(a.created_at).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
                   </p>
                 </div>

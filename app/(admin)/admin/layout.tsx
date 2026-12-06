@@ -43,6 +43,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <LienMenu href="/admin/eleves">Élèves</LienMenu>
         <LienMenu href="/admin/visites">Visites</LienMenu>
         <LienMenu href="/admin/cours">Cours</LienMenu>
+        <LienMenu href="/admin/suivi">Suivi</LienMenu>
         <LienMenu href="/admin/tests">Tests</LienMenu>
         <LienMenu href="/admin/evaluations">Évaluations</LienMenu>
         <LienMenu href="/admin/resultats">Résultats</LienMenu>

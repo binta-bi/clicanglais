@@ -42,6 +42,22 @@ function Lecteur() {
     load()
   }, [id])
 
+  // Note que l'élève a ouvert la leçon (sans écraser une leçon déjà terminée)
+  const leconOuverte = lessons[current]?.id
+  useEffect(() => {
+    if (!leconOuverte) return
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!user) return
+      supabase
+        .from('progress')
+        .upsert(
+          { student_id: user.id, lesson_id: leconOuverte, completed: false, vu_le: new Date().toISOString() },
+          { onConflict: 'student_id,lesson_id', ignoreDuplicates: true }
+        )
+        .then(() => {})
+    })
+  }, [leconOuverte])
+
   // Fait défiler la transcription vers la phrase en cours
   useEffect(() => {
     actifRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
@@ -51,7 +67,7 @@ function Lecteur() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
     await supabase.from('progress').upsert(
-      { student_id: user.id, lesson_id: lessonId, completed: true },
+      { student_id: user.id, lesson_id: lessonId, completed: true, termine_le: new Date().toISOString() },
       { onConflict: 'student_id,lesson_id' }
     )
     setVues((v) => (v.includes(lessonId) ? v : [...v, lessonId]))

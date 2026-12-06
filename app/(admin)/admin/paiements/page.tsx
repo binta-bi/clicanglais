@@ -306,13 +306,36 @@ export default function PagePaiements() {
         {offerts.length > 0 && (
           <div>
             <h3 className="mb-2 font-extrabold text-nuit">Accès offerts ({offerts.length})</h3>
-            <ul className="flex flex-col gap-1 text-sm">
-              {offerts.map((o, i) => (
-                <li key={i}>
-                  <strong>{o.eleve}</strong> ({o.email}) : {o.acces}, le {quand(o.offert_le)}
-                </li>
-              ))}
-            </ul>
+            <div className="overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-line">
+              <table className="w-full min-w-[40rem] text-left text-sm">
+                <thead className="bg-mist text-ardoise-texte">
+                  <tr>
+                    <th scope="col" className="px-3 py-2.5 font-semibold">N°</th>
+                    <th scope="col" className="px-3 py-2.5 font-semibold">Élève</th>
+                    <th scope="col" className="px-3 py-2.5 font-semibold">Email</th>
+                    <th scope="col" className="px-3 py-2.5 font-semibold">Accès offert</th>
+                    <th scope="col" className="px-3 py-2.5 font-semibold">Date</th>
+                    <th scope="col" className="px-3 py-2.5 font-semibold">Heure</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {offerts.map((o, i) => (
+                    <tr key={i} className="border-t border-line">
+                      <td className="px-3 py-2 tabular-nums text-ardoise-texte">{offerts.length - i}</td>
+                      <th scope="row" className="px-3 py-2 font-medium">{o.eleve}</th>
+                      <td className="break-all px-3 py-2">{o.email || '—'}</td>
+                      <td className="px-3 py-2">{o.acces}</td>
+                      <td className="whitespace-nowrap px-3 py-2">
+                        {new Date(o.offert_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                        {new Date(o.offert_le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </section>

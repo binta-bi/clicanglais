@@ -13,7 +13,7 @@ type Question = {
   correct_answer: string | null
 }
 
-type Resultat = { email: string; statut: string; score: number; total: number; submitted_at: string }
+type Resultat = { student_id: string; email: string; statut: string; score: number; total: number; submitted_at: string }
 
 function Formulaire({
   initiale,
@@ -155,7 +155,7 @@ function GererEvaluation() {
     const { data, error } = await supabase.rpc('prof_eval_questions', { p_code: code })
     if (error) setErreur(error.message)
     setQuestions((data as Question[]) || [])
-    const { data: res } = await supabase.rpc('prof_eval_resultats', { p_code: code })
+    const { data: res } = await supabase.rpc('prof_eval_tentatives', { p_code: code })
     setResultats((res as Resultat[]) || [])
     setChargement(false)
   }, [code])
@@ -185,6 +185,14 @@ function GererEvaluation() {
     const { error } = await supabase.rpc('prof_eval_delete_question', { p_id: q.id })
     if (error) setErreur(error.message)
     setEdition(null)
+    charger()
+  }
+
+  async function redonner(r: Resultat) {
+    if (!confirm(`Donner une 2e chance à ${r.email} ?\n\nSon résultat actuel (${r.score} / ${r.total}) est conservé dans l'historique et il pourra repasser l'évaluation avec un nouveau chrono.`)) return
+    setErreur('')
+    const { error } = await supabase.rpc('prof_eval_redonner', { p_code: code, p_student: r.student_id })
+    if (error) setErreur(error.message)
     charger()
   }
 
@@ -263,11 +271,19 @@ function GererEvaluation() {
         <h2 className="text-lg font-extrabold text-nuit">Résultats des élèves</h2>
         {resultats.length === 0 && <p className="text-sm text-ardoise-texte">Personne n&apos;a encore passé cette évaluation.</p>}
         {resultats.map((r) => (
-          <p key={r.email + r.submitted_at} className="text-sm border-b py-1">
-            {r.email} : <span className="font-bold">{r.score} / {r.total}</span>
-            {r.statut === 'abandon' && ' (a quitté la page)'}
-            {r.statut === 'expire' && ' (temps dépassé)'}
-          </p>
+          <div key={r.student_id} className="flex flex-wrap items-center justify-between gap-2 border-b py-1.5 text-sm">
+            <p>
+              {r.email} : <span className="font-bold">{r.score} / {r.total}</span>
+              {r.statut === 'abandon' && ' (a quitté la page)'}
+              {r.statut === 'expire' && ' (temps dépassé)'}
+            </p>
+            <button
+              onClick={() => redonner(r)}
+              className="rounded-full border-2 border-royal px-3 py-0.5 text-sm font-semibold text-royal hover:bg-mist"
+            >
+              Donner une 2e chance
+            </button>
+          </div>
         ))}
       </div>
     </div>

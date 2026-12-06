@@ -58,6 +58,7 @@ export default function Resultats() {
   const [erreur, setErreur] = useState('')
   const [info, setInfo] = useState('')
   const [pret, setPret] = useState(false)
+  const [recharge, setRecharge] = useState(0)
 
   useEffect(() => {
     let annule = false
@@ -77,7 +78,20 @@ export default function Resultats() {
     return () => {
       annule = true
     }
-  }, [])
+  }, [recharge])
+
+  async function redonner(l: Resultat) {
+    if (!window.confirm(`Donner une 2e chance à ${l.nom} ?\n\n${l.titre}\nRésultat actuel : ${l.score} / ${l.total} (conservé dans l'historique). L'élève pourra repasser l'évaluation avec un nouveau chrono.`)) return
+    setErreur('')
+    setInfo('')
+    const { error } = await supabase.rpc('prof_eval_redonner', { p_code: l.code, p_student: l.student_id })
+    if (error) {
+      setErreur(error.message)
+      return
+    }
+    setInfo(`${l.nom} peut repasser l'évaluation.`)
+    setRecharge((v) => v + 1)
+  }
 
   const epreuves = useMemo(() => {
     const m = new Map<string, string>()
@@ -241,7 +255,7 @@ export default function Resultats() {
             <p className="text-ardoise-texte">Aucun résultat pour l’instant.</p>
           ) : vue === 'epreuve' ? (
             <div className="overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-line">
-              <table className="w-full min-w-[52rem] text-left text-sm">
+              <table className="w-full min-w-[58rem] text-left text-sm">
                 <thead className="bg-mist text-ardoise-texte">
                   <tr>
                     <th scope="col" className={th}>Nom</th>
@@ -252,6 +266,7 @@ export default function Resultats() {
                     <th scope="col" className={th}>Mention</th>
                     <th scope="col" className={th}>Statut</th>
                     <th scope="col" className={th}>Date</th>
+                    <th scope="col" className={th}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -265,6 +280,17 @@ export default function Resultats() {
                       <td className="px-3 py-2 font-medium">{mention(pct(l), seuils)}</td>
                       <td className="px-3 py-2">{STATUTS[l.statut] || l.statut}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{date(l.date)}</td>
+                      <td className="px-3 py-2">
+                        {l.type === 'evaluation' && (
+                          <button
+                            type="button"
+                            onClick={() => redonner(l)}
+                            className="whitespace-nowrap rounded-full border-2 border-royal px-3 py-0.5 font-semibold text-royal hover:bg-mist"
+                          >
+                            2e chance<span className="sr-only"> pour {l.nom}</span>
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

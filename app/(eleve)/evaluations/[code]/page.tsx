@@ -20,6 +20,65 @@ const MESSAGE_STATUT: Record<string, string> = {
   expire: 'Le temps est écoulé : l’évaluation a été terminée.',
 }
 
+// Carte de félicitations (ou d'encouragement) affichée avec la note
+function CarteNote({ score, total, pct }: { score: number; total: number; pct: number }) {
+  const reussi = pct >= 50
+  const titre = pct >= 90 ? 'Félicitations, excellent travail !' : pct >= 75 ? 'Félicitations, très bien joué !' : reussi ? 'Bravo, tu as réussi !' : 'Désolé, ce n’est pas encore ça'
+  const texte = pct >= 90
+    ? 'Tu maîtrises très bien cette leçon. Continue comme ça, tu es sur la bonne voie !'
+    : reussi
+      ? 'Tes efforts portent leurs fruits. Relis la correction ci-dessous pour progresser encore.'
+      : 'Ne te décourage pas : chaque erreur aide à mieux comprendre. Relis la correction ci-dessous, révise les leçons, puis parles-en au professeur.'
+  const R = 52
+  const C = 2 * Math.PI * R
+  return (
+    <section
+      aria-labelledby="titre-note"
+      className={`relative overflow-hidden rounded-3xl p-6 text-center shadow-[0_24px_50px_-32px_rgb(20_36_58/0.6)] sm:p-8 ${
+        reussi ? 'bg-gradient-to-br from-navy to-nuit text-white' : 'bg-white text-nuit ring-1 ring-nuit/10'
+      }`}
+    >
+      {reussi && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-70">
+          <span className="absolute left-[12%] top-6 size-2.5 rounded-full bg-cuivre" />
+          <span className="absolute left-[28%] top-14 size-2 rounded-full bg-white/70" />
+          <span className="absolute right-[14%] top-8 size-3 rounded-full bg-cuivre" />
+          <span className="absolute right-[30%] top-16 size-2 rounded-full bg-white/60" />
+          <span className="absolute bottom-10 left-[8%] size-2 rounded-full bg-white/50" />
+          <span className="absolute bottom-8 right-[10%] size-2.5 rounded-full bg-cuivre/80" />
+        </div>
+      )}
+      <div className="relative mx-auto grid size-32 place-items-center">
+        <svg viewBox="0 0 120 120" className="absolute inset-0 -rotate-90" aria-hidden="true">
+          <circle cx="60" cy="60" r={R} fill="none" strokeWidth="9" className={reussi ? 'stroke-white/15' : 'stroke-line'} />
+          <circle
+            cx="60"
+            cy="60"
+            r={R}
+            fill="none"
+            strokeWidth="9"
+            strokeLinecap="round"
+            strokeDasharray={C}
+            strokeDashoffset={C * (1 - Math.min(pct, 100) / 100)}
+            className={reussi ? 'stroke-cuivre' : 'stroke-brand-deep'}
+          />
+        </svg>
+        <div>
+          <p className="text-3xl font-extrabold tabular-nums">{pct} %</p>
+          <p className={`text-sm tabular-nums ${reussi ? 'text-white/80' : 'text-ardoise-texte'}`}>
+            {score} / {total}
+          </p>
+        </div>
+      </div>
+      <h2 id="titre-note" className="relative mt-5 text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">
+        <span aria-hidden="true">{reussi ? '🎉 ' : '💪 '}</span>
+        {titre}
+      </h2>
+      <p className={`relative mx-auto mt-2 max-w-md leading-relaxed ${reussi ? 'text-white/85' : 'text-ardoise-texte'}`}>{texte}</p>
+    </section>
+  )
+}
+
 function Evaluation() {
   const { code } = useParams<{ code: string }>()
   const router = useRouter()
@@ -280,12 +339,7 @@ function Evaluation() {
             {MESSAGE_STATUT[resultat.statut] || message}
           </p>
         )}
-        <div className="rounded-3xl bg-white p-6 text-center ring-1 ring-nuit/10 shadow-sm">
-          <p className="text-4xl font-bold">
-            {resultat.score} / {resultat.total}
-          </p>
-          <p className="mt-1">{pct} % de bonnes réponses</p>
-        </div>
+        <CarteNote score={resultat.score} total={resultat.total} pct={pct} />
         <h2 className="text-lg font-bold">Correction</h2>
         <ol className="flex flex-col gap-4">
           {resultat.detail.map((d, i) => (

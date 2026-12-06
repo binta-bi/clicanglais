@@ -24,6 +24,23 @@ const STATUTS: Record<string, string> = {
 }
 const NOMS_SEUILS = ['Passable', 'Assez bien', 'Bien', 'Très bien']
 
+// Rang : 1er, 2e, 3e... (les ex æquo partagent le même rang)
+const libelleRang = (n: number) => (n === 1 ? '1er' : `${n}e`)
+function classer<T>(items: T[], valeur: (x: T) => number): Map<T, { rang: number; exaequo: boolean }> {
+  const tri = [...items].sort((a, b) => valeur(b) - valeur(a))
+  const m = new Map<T, { rang: number; exaequo: boolean }>()
+  tri.forEach((x, i) => {
+    const rang = i > 0 && valeur(tri[i - 1]) === valeur(x) ? m.get(tri[i - 1])!.rang : i + 1
+    m.set(x, { rang, exaequo: false })
+  })
+  tri.forEach((x) => {
+    const r = m.get(x)!.rang
+    if (tri.filter((y) => m.get(y)!.rang === r).length > 1) m.get(x)!.exaequo = true
+  })
+  return m
+}
+const BADGE = ['bg-cuivre text-nuit', 'bg-line text-nuit', 'bg-brand-deep/20 text-brand-dark']
+
 const pct = (r: { score: number; total: number }) => (r.total > 0 ? Math.round((r.score / r.total) * 100) : 0)
 const date = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -99,15 +116,31 @@ export default function Resultats() {
     return Array.from(m, ([cle, titre]) => ({ cle, titre })).sort((a, b) => a.titre.localeCompare(b.titre, 'fr'))
   }, [lignes, type])
 
+  // Rang de chaque élève dans son épreuve (calculé sur tous les résultats, la recherche ne le change pas)
+  const rangs = useMemo(() => {
+    const groupes = new Map<string, Resultat[]>()
+    lignes.forEach((l) => groupes.set(`${l.type}:${l.code}`, [...(groupes.get(`${l.type}:${l.code}`) || []), l]))
+    const m = new Map<Resultat, { rang: number; exaequo: boolean }>()
+    groupes.forEach((g) => classer(g, pct).forEach((v, k) => m.set(k, v)))
+    return m
+  }, [lignes])
+
   const filtres = useMemo(() => {
     const q = recherche.trim().toLowerCase()
-    return lignes.filter(
-      (l) =>
-        (type === 'tout' || l.type === type) &&
-        (!epreuve || `${l.type}:${l.code}` === epreuve) &&
-        (!q || l.nom.toLowerCase().includes(q) || l.email.toLowerCase().includes(q))
-    )
-  }, [lignes, type, epreuve, recherche])
+    return lignes
+      .filter(
+        (l) =>
+          (type === 'tout' || l.type === type) &&
+          (!epreuve || `${l.type}:${l.code}` === epreuve) &&
+          (!q || l.nom.toLowerCase().includes(q) || l.email.toLowerCase().includes(q))
+      )
+      .sort(
+        (a, b) =>
+          a.titre.localeCompare(b.titre, 'fr') ||
+          (rangs.get(a)?.rang ?? 0) - (rangs.get(b)?.rang ?? 0) ||
+          a.nom.localeCompare(b.nom, 'fr')
+      )
+  }, [lignes, type, epreuve, recherche, rangs])
 
   const parEleve = useMemo(() => {
     const m = new Map<string, { id: string; nom: string; email: string; items: Resultat[] }>()
@@ -118,8 +151,10 @@ export default function Resultats() {
     })
     return Array.from(m.values())
       .map((e) => ({ ...e, moyenne: Math.round(e.items.reduce((t, i) => t + pct(i), 0) / e.items.length) }))
-      .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
+      .sort((a, b) => b.moyenne - a.moyenne || a.nom.localeCompare(b.nom, 'fr'))
   }, [filtres])
+
+  const rangsEleves = useMemo(() => classer(parEleve, (e) => e.moyenne), [parEleve])
 
   async function enregistrerSeuils(e: React.FormEvent) {
     e.preventDefault()
@@ -142,13 +177,13 @@ export default function Resultats() {
   function exporter() {
     if (vue === 'epreuve') {
       telecharger('resultats', [
-        ['Nom', 'Email', 'Épreuve', 'Note', 'Total', 'Pourcentage', 'Mention', 'Statut', 'Date'],
-        ...filtres.map((l) => [l.nom, l.email, l.titre, l.score, l.total, pct(l), mention(pct(l), seuils), STATUTS[l.statut] || l.statut, date(l.date)]),
+        ['Rang', 'Nom', 'Email', 'Épreuve', 'Note', 'Total', 'Pourcentage', 'Mention', 'Statut', 'Date'],
+        ...filtres.map((l) => [libelleRang(rangs.get(l)?.rang ?? 0), l.nom, l.email, l.titre, l.score, l.total, pct(l), mention(pct(l), seuils), STATUTS[l.statut] || l.statut, date(l.date)]),
       ])
     } else {
       telecharger('resultats-par-eleve', [
-        ['Nom', 'Email', 'Nombre d’épreuves', 'Moyenne (%)', 'Mention', 'Détail'],
-        ...parEleve.map((e) => [e.nom, e.email, e.items.length, e.moyenne, mention(e.moyenne, seuils), e.items.map((i) => `${i.titre} : ${i.score}/${i.total}`).join(' | ')]),
+        ['Rang', 'Nom', 'Email', 'Nombre d’épreuves', 'Moyenne (%)', 'Mention', 'Détail'],
+        ...parEleve.map((e) => [libelleRang(rangsEleves.get(e)?.rang ?? 0), e.nom, e.email, e.items.length, e.moyenne, mention(e.moyenne, seuils), e.items.map((i) => `${i.titre} : ${i.score}/${i.total}`).join(' | ')]),
       ])
     }
   }
@@ -255,9 +290,10 @@ export default function Resultats() {
             <p className="text-ardoise-texte">Aucun résultat pour l’instant.</p>
           ) : vue === 'epreuve' ? (
             <div className="overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-line">
-              <table className="w-full min-w-[58rem] text-left text-sm">
+              <table className="w-full min-w-[64rem] text-left text-sm">
                 <thead className="bg-mist text-ardoise-texte">
                   <tr>
+                    <th scope="col" className={th}>Rang</th>
                     <th scope="col" className={th}>Nom</th>
                     <th scope="col" className={th}>Email</th>
                     <th scope="col" className={th}>Épreuve</th>
@@ -272,6 +308,20 @@ export default function Resultats() {
                 <tbody>
                   {filtres.map((l) => (
                     <tr key={`${l.type}-${l.code}-${l.student_id}`} className="border-t border-line">
+                      <td className="whitespace-nowrap px-3 py-2">
+                        {(() => {
+                          const r = rangs.get(l)
+                          if (!r) return null
+                          return (
+                            <>
+                              <span className={`inline-grid min-w-9 place-items-center rounded-full px-2 py-0.5 font-bold tabular-nums ${BADGE[r.rang - 1] || 'text-ardoise-texte'}`}>
+                                {libelleRang(r.rang)}
+                              </span>
+                              {r.exaequo && <span className="ml-1 text-xs text-ardoise-texte">ex æquo</span>}
+                            </>
+                          )
+                        })()}
+                      </td>
                       <th scope="row" className="px-3 py-2 font-medium">{l.nom}</th>
                       <td className="break-all px-3 py-2">{l.email}</td>
                       <td className="px-3 py-2">{l.titre}</td>
@@ -301,6 +351,7 @@ export default function Resultats() {
               <table className="w-full min-w-[48rem] text-left text-sm">
                 <thead className="bg-mist text-ardoise-texte">
                   <tr>
+                    <th scope="col" className={th}>Rang</th>
                     <th scope="col" className={th}>Nom</th>
                     <th scope="col" className={th}>Email</th>
                     <th scope="col" className={th}>Épreuves</th>
@@ -312,6 +363,20 @@ export default function Resultats() {
                 <tbody>
                   {parEleve.map((e) => (
                     <tr key={e.id} className="border-t align-top">
+                      <td className="whitespace-nowrap px-3 py-2">
+                        {(() => {
+                          const r = rangsEleves.get(e)
+                          if (!r) return null
+                          return (
+                            <>
+                              <span className={`inline-grid min-w-9 place-items-center rounded-full px-2 py-0.5 font-bold tabular-nums ${BADGE[r.rang - 1] || 'text-ardoise-texte'}`}>
+                                {libelleRang(r.rang)}
+                              </span>
+                              {r.exaequo && <span className="ml-1 text-xs text-ardoise-texte">ex æquo</span>}
+                            </>
+                          )
+                        })()}
+                      </td>
                       <th scope="row" className="px-3 py-2 font-medium">{e.nom}</th>
                       <td className="break-all px-3 py-2">{e.email}</td>
                       <td className="px-3 py-2 tabular-nums">{e.items.length}</td>

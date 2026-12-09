@@ -1,6 +1,7 @@
 'use client'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { useBasAuto } from '@/lib/defilement'
 import { BoutonsPieces, PieceAffichee } from '@/components/PiecesJointes'
 import { useAvatars } from '@/lib/avatars'
 import { Avatar, BoutonEnvoyer, Bulle, CarteChat, EnteteChat, IconeFleche, SeparateurJour, cleJour, heureCourte } from '@/components/ChatUI'
@@ -40,7 +41,6 @@ export default function AdminMessages() {
   const [nouveau, setNouveau] = useState(false)
   const [inscrits, setInscrits] = useState<Inscrit[]>([])
   const [recherche, setRecherche] = useState('')
-  const fin = useRef<HTMLDivElement>(null)
 
   const chargerListe = useCallback(async () => {
     const { data, error } = await supabase.rpc('conversations')
@@ -72,9 +72,7 @@ export default function AdminMessages() {
     return () => clearInterval(t)
   }, [chargerListe, chargerFil, choisi])
 
-  useEffect(() => {
-    fin.current?.scrollIntoView({ block: 'end' })
-  }, [messages.length])
+  const { ref: zoneMessages, surDefilement, surChargement, forcerBas } = useBasAuto(messages.length, choisi ?? '')
 
   async function ouvrirNouveau() {
     setNouveau(true)
@@ -97,6 +95,7 @@ export default function AdminMessages() {
   }
 
   async function envoyerMessage(contenu: string, piece?: Piece): Promise<boolean> {
+    forcerBas()
     if (!choisi) return false
     setErreur('')
     setEnvoi(true)
@@ -261,7 +260,7 @@ export default function AdminMessages() {
                 </button>
               }
             />
-            <div aria-live="polite" onLoadCapture={() => fin.current?.scrollIntoView({ block: 'end' })} className="chat-fond flex flex-1 flex-col gap-1.5 overflow-y-auto px-3 py-4 sm:px-5">
+            <div aria-live="polite" ref={zoneMessages} onScroll={surDefilement} onLoadCapture={surChargement} className="chat-fond flex flex-1 flex-col gap-1.5 overflow-y-auto px-3 py-4 sm:px-5">
               {messages.length === 0 && (
                 <p className="m-auto rounded-2xl bg-white/90 px-4 py-2 text-ardoise-texte shadow-sm ring-1 ring-line">
                   Aucun message. Écris le premier ci-dessous.
@@ -294,7 +293,6 @@ export default function AdminMessages() {
                   </Fragment>
                 )
               })}
-              <div ref={fin} />
             </div>
             <form onSubmit={repondre} className="border-t border-line bg-white px-3 py-3 sm:px-4">
               <label htmlFor="msg-admin" className="sr-only">

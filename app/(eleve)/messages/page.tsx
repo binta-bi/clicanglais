@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import { useBasAuto } from '@/lib/defilement'
 import { BoutonsPieces, PieceAffichee } from '@/components/PiecesJointes'
 import PhotoProfil from '@/components/PhotoProfil'
 import { Avatar, BoutonEnvoyer, Bulle, CarteChat, EnteteChat, SeparateurJour, cleJour, heureCourte } from '@/components/ChatUI'
@@ -29,7 +30,6 @@ export default function MessagesEleve() {
   const [texte, setTexte] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState('')
-  const fin = useRef<HTMLDivElement>(null)
   // Un élève sans cours peut répondre si le professeur lui a écrit en premier
   const peutEcrire = aAchete || messages.some((m) => m.sender_role === 'professeur')
 
@@ -67,11 +67,10 @@ export default function MessagesEleve() {
     }
   }, [router, rafraichir])
 
-  useEffect(() => {
-    fin.current?.scrollIntoView({ block: 'end' })
-  }, [messages.length])
+  const { ref: zoneMessages, surDefilement, surChargement, forcerBas } = useBasAuto(messages.length)
 
   async function envoyerMessage(contenu: string, piece?: Piece): Promise<boolean> {
+    forcerBas()
     if (!userId) return false
     setErreur('')
     setEnvoi(true)
@@ -131,7 +130,7 @@ export default function MessagesEleve() {
           <EnteteChat avatar={<Avatar nom="Professeur" />} titre="Messages" sous="Ta conversation avec le professeur" />
           <PhotoProfil nom="Moi" />
 
-          <div aria-live="polite" onLoadCapture={() => fin.current?.scrollIntoView({ block: 'end' })} className="chat-fond flex flex-1 flex-col gap-1.5 overflow-y-auto px-3 py-4 sm:px-5">
+          <div aria-live="polite" ref={zoneMessages} onScroll={surDefilement} onLoadCapture={surChargement} className="chat-fond flex flex-1 flex-col gap-1.5 overflow-y-auto px-3 py-4 sm:px-5">
             {messages.length === 0 && (
               <p className="m-auto rounded-2xl bg-white/90 px-4 py-2 text-ardoise-texte shadow-sm ring-1 ring-line">
                 Aucun message pour l&apos;instant. Écris au professeur ci-dessous.
@@ -155,7 +154,6 @@ export default function MessagesEleve() {
                 </Fragment>
               )
             })}
-            <div ref={fin} />
           </div>
 
           {peutEcrire ? (

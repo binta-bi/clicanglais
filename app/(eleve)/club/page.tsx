@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import { useBasAuto } from '@/lib/defilement'
 import { BoutonsPieces, PieceAffichee } from '@/components/PiecesJointes'
 import PhotoProfil from '@/components/PhotoProfil'
 import { useAvatars, oublierAvatar } from '@/lib/avatars'
@@ -45,7 +46,6 @@ export default function Club() {
   const photos = useAvatars(messages.map((m) => m.auteur_id), versionPhotos)
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState('')
-  const fin = useRef<HTMLDivElement>(null)
   const dernier = useRef('')
 
   const lire = useCallback(async () => {
@@ -103,11 +103,10 @@ export default function Club() {
     return () => clearInterval(t)
   }, [statut, lire])
 
-  useEffect(() => {
-    fin.current?.scrollIntoView({ block: 'end' })
-  }, [messages.length])
+  const { ref: zoneMessages, surDefilement, surChargement, forcerBas } = useBasAuto(messages.length)
 
   async function envoyerMessage(contenu: string, piece?: Piece): Promise<boolean> {
+    forcerBas()
     setErreur('')
     setEnvoi(true)
     const { error } = await supabase.rpc('club_envoyer', {
@@ -253,7 +252,7 @@ export default function Club() {
           role="log"
           aria-live="polite"
           aria-label={`Messages du club ${nomNiveau}`}
-          onLoadCapture={() => fin.current?.scrollIntoView({ block: 'end' })}
+          ref={zoneMessages} onScroll={surDefilement} onLoadCapture={surChargement}
           className="chat-fond flex flex-1 flex-col gap-1.5 overflow-y-auto px-3 py-4 sm:px-5"
         >
           {messages.length === 0 && (
@@ -303,7 +302,6 @@ export default function Club() {
               </Fragment>
             )
           })}
-          <div ref={fin} />
         </div>
 
         <form onSubmit={envoyer} className="border-t border-line bg-white px-3 py-3 sm:px-4">

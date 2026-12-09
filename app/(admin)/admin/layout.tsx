@@ -2,9 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import LienMessages from '@/components/LienMessages'
-import LienPaiements from '@/components/LienPaiements'
-import LienMenu from '@/components/LienMenu'
+import MenuProf from '@/components/MenuProf'
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [ok, setOk] = useState(false)
@@ -36,22 +34,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <div className="hero-ivoire min-h-[calc(100dvh-4.2rem)]">
     <div className="mx-auto max-w-6xl px-4 py-6">
-      <nav aria-label="Espace professeur" className="admin-nav mb-8">
-        <LienMenu href="/admin">Accueil</LienMenu>
-        <LienPaiements href="/admin/paiements" />
-        <LienMenu href="/admin/statistiques">Statistiques</LienMenu>
-        <LienMenu href="/admin/eleves">Élèves</LienMenu>
-        <LienMenu href="/admin/visites">Visites</LienMenu>
-        <LienMenu href="/admin/cours">Cours</LienMenu>
-        <LienMenu href="/admin/suivi">Suivi</LienMenu>
-        <LienMenu href="/admin/tests">Tests</LienMenu>
-        <LienMenu href="/admin/evaluations">Évaluations</LienMenu>
-        <LienMenu href="/admin/resultats">Résultats</LienMenu>
-        <LienMenu href="/admin/direct">Direct</LienMenu>
-        <LienMenu href="/club">Club</LienMenu>
-        <LienMenu href="/admin/avis">Avis</LienMenu>
-        <LienMessages href="/admin/messages" />
-      </nav>
+      <MenuProf />
       {children}
     </div>
     </div>

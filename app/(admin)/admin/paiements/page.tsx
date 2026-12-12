@@ -228,6 +228,136 @@ function DonnerAcces({ cours, onFini, offert = false }: { cours: CoursMois[]; on
   )
 }
 
+const NOM_NIVEAU: Record<string, string> = { debutant: 'Débutant', intermediaire: 'Intermédiaire', avance: 'Avancé' }
+const sans = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+type Classe = { niveau: string | null; mois: number | null; libelle: string }
+
+function classer(achat: string, cours: CoursMois[]): Classe {
+  const a = sans(achat)
+  const complet = a.match(/niveau\s+(debutant|intermediaire|avance)\s+complet/)
+  if (complet) {
+    return { niveau: complet[1], mois: null, libelle: `${NOM_NIVEAU[complet[1]]} · Niveau complet` }
+  }
+  const c = cours.find((x) => x.title === achat)
+  if (c) return { niveau: c.niveau, mois: c.mois, libelle: `${NOM_NIVEAU[c.niveau] ?? c.niveau} · Mois ${c.mois}` }
+  const niv = a.match(/debutant|intermediaire|avance/)?.[0] ?? null
+  const m = a.match(/mois\s*(\d+)/)
+  return { niveau: niv, mois: m ? Number(m[1]) : null, libelle: achat }
+}
+
+function TableauTraites({ traites, cours }: { traites: Paiement[]; cours: CoursMois[] }) {
+  const [fNiveau, setFNiveau] = useState('')
+  const [fMois, setFMois] = useState('')
+  const [fStatut, setFStatut] = useState('')
+
+  const lignes = traites
+    .map((p) => ({ p, c: classer(p.achat, cours) }))
+    .filter(({ p, c }) => {
+      if (fNiveau && c.niveau !== fNiveau) return false
+      if (fMois === 'complet' ? c.mois !== null : fMois && c.mois !== Number(fMois)) return false
+      if (fStatut && p.status !== fStatut) return false
+      return true
+    })
+    .sort(
+      (x, y) =>
+        (ORDRE[x.c.niveau ?? ''] ?? 9) - (ORDRE[y.c.niveau ?? ''] ?? 9) ||
+        (x.c.mois ?? 99) - (y.c.mois ?? 99) ||
+        new Date(y.p.traite_le || y.p.declare_le).getTime() - new Date(x.p.traite_le || x.p.declare_le).getTime(),
+    )
+
+  const moisDispo = Array.from(new Set(cours.map((c) => c.mois))).sort((a, b) => a - b)
+  const total = lignes.filter(({ p }) => p.status === 'paye').reduce((t, { p }) => t + Number(p.montant), 0)
+  const select = 'champ-auth !w-auto !py-2 font-normal'
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          Niveau
+          <select value={fNiveau} onChange={(e) => setFNiveau(e.target.value)} className={select}>
+            <option value="">Tous</option>
+            {NIVEAUX.map((n) => (
+              <option key={n.slug} value={n.slug}>{n.nom}</option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          Mois
+          <select value={fMois} onChange={(e) => setFMois(e.target.value)} className={select}>
+            <option value="">Tous</option>
+            {moisDispo.map((m) => (
+              <option key={m} value={m}>Mois {m}</option>
+            ))}
+            <option value="complet">Niveau complet</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          Statut
+          <select value={fStatut} onChange={(e) => setFStatut(e.target.value)} className={select}>
+            <option value="">Tous</option>
+            <option value="paye">Validés</option>
+            <option value="echoue">Refusés</option>
+          </select>
+        </label>
+        {(fNiveau || fMois || fStatut) && (
+          <button
+            onClick={() => { setFNiveau(''); setFMois(''); setFStatut('') }}
+            className="rounded-xl border-2 border-line px-4 py-2 text-sm font-bold"
+          >
+            Effacer les filtres
+          </button>
+        )}
+      </div>
+
+      <p role="status" className="text-sm text-ardoise-texte">
+        {lignes.length} paiement{lignes.length > 1 ? 's' : ''} · Total validé : <strong className="text-nuit">{fcfa(total)}</strong>
+      </p>
+
+      {lignes.length === 0 ? (
+        <p className="text-ardoise-texte">Aucun paiement pour ces filtres.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-line">
+          <table className="w-full min-w-[56rem] text-left text-sm">
+            <thead className="bg-mist text-ardoise-texte">
+              <tr>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Nom</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Email</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Niveau / Mois</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Montant</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">N° de transaction</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Date de validation</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Statut</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lignes.map(({ p, c }) => (
+                <tr key={p.id} className="border-t border-line align-top">
+                  <th scope="row" className="px-3 py-2 font-medium">{p.eleve}</th>
+                  <td className="break-all px-3 py-2">{p.email || '—'}</td>
+                  <td className="px-3 py-2">{c.libelle}</td>
+                  <td className="whitespace-nowrap px-3 py-2 font-semibold tabular-nums">{fcfa(p.montant)}</td>
+                  <td className="px-3 py-2 font-mono break-all">{p.reference}</td>
+                  <td className="whitespace-nowrap px-3 py-2">{p.traite_le ? quand(p.traite_le) : '—'}</td>
+                  <td className="px-3 py-2">
+                    {p.status === 'paye' ? (
+                      <span className="font-bold text-green-700">✓ Validé</span>
+                    ) : (
+                      <span className="font-bold text-red-700">
+                        Refusé{p.motif_refus ? <span className="block font-normal">{p.motif_refus}</span> : null}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function PagePaiements() {
   const [liste, setListe] = useState<Paiement[]>([])
   const [cours, setCours] = useState<CoursMois[]>([])
@@ -342,16 +472,12 @@ export default function PagePaiements() {
 
       <section aria-labelledby="pa-traites" className="flex flex-col gap-4">
         <h2 id="pa-traites" className="text-xl font-extrabold text-nuit">
-          Déjà traités
+          Déjà traités ({traites.length})
         </h2>
         {traites.length === 0 ? (
           <p className="text-ardoise-texte">Rien pour l&apos;instant.</p>
         ) : (
-          <ul className="grid gap-4 md:grid-cols-2">
-            {traites.map((p) => (
-              <CartePaiement key={p.id} p={p} onChange={charger} />
-            ))}
-          </ul>
+          <TableauTraites traites={traites} cours={cours} />
         )}
       </section>
     </div>

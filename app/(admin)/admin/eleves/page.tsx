@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { type CoursMois, NIVEAUX as LISTE_NIVEAUX, ORDRE, NOM_NIVEAU } from '@/lib/classement'
 
 type Eleve = {
   id: string
@@ -11,10 +12,24 @@ type Eleve = {
   inscrit_le: string
   derniere_connexion: string | null
   nb_achats: number
+  acces?: string[]
 }
 
-const NIVEAUX: Record<string, string> = { debutant: 'Débutant', intermediaire: 'Intermédiaire', avance: 'Avancé' }
-const nomNiveau = (n: string | null) => (n ? NIVEAUX[n] || n : 'Pas encore')
+const nomNiveau = (n: string | null) => (n ? NOM_NIVEAU[n] || n : 'Pas encore')
+
+type Acces = { student_id: string; course_id: string }
+// Accès d'un élève rangés : Débutant · Mois 1, Mois 2 ; Intermédiaire · Mois 1 ...
+function resumeAcces(ids: string[], cours: Map<string, CoursMois>) {
+  const parNiveau = new Map<string, number[]>()
+  for (const id of ids) {
+    const c = cours.get(id)
+    if (!c) continue
+    parNiveau.set(c.niveau, [...(parNiveau.get(c.niveau) || []), c.mois])
+  }
+  return [...parNiveau.entries()]
+    .sort((a, b) => (ORDRE[a[0]] ?? 9) - (ORDRE[b[0]] ?? 9))
+    .map(([n, m]) => `${nomNiveau(n)} · ${m.sort((x, y) => x - y).map((x) => `Mois ${x}`).join(', ')}`)
+}
 const date = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Jamais'
 
@@ -24,9 +39,9 @@ const tel = (t: string | null) => (t ? `="${t}"` : '')
 function csv(eleves: Eleve[]) {
   const champ = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
   const lignes = [
-    ['Nom', 'Email', 'Téléphone WhatsApp', 'Niveau', 'Inscrit le', 'Dernière connexion', 'Cours achetés', 'Statut'].map(champ).join(';'),
+    ['Nom', 'Email', 'Téléphone WhatsApp', 'Niveau', 'Inscrit le', 'Dernière connexion', 'Accès (niveau · mois)', 'Cours achetés', 'Statut'].map(champ).join(';'),
     ...eleves.map((e) =>
-      [e.nom, e.email, tel(e.telephone), nomNiveau(e.niveau), date(e.inscrit_le), date(e.derniere_connexion), e.nb_achats, e.nb_achats > 0 ? 'Élève' : 'Inscrit'].map(champ).join(';')
+      [e.nom, e.email, tel(e.telephone), nomNiveau(e.niveau), date(e.inscrit_le), date(e.derniere_connexion), (e.acces || []).join(' | '), e.nb_achats, e.nb_achats > 0 ? 'Élève' : 'Inscrit'].map(champ).join(';')
     ),
   ]
   // BOM + point-virgule : Excel en français ouvre le fichier correctement
@@ -37,7 +52,7 @@ function Tableau({ lignes, vide }: { lignes: Eleve[]; vide: string }) {
   if (lignes.length === 0) return <p className="text-ardoise-texte">{vide}</p>
   return (
     <div className="overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-line">
-      <table className="w-full min-w-[48rem] text-left text-sm">
+      <table className="w-full min-w-[56rem] text-left text-sm">
         <thead className="bg-mist text-ardoise-texte">
           <tr>
             <th scope="col" className="px-3 py-2 font-medium">Nom</th>
@@ -46,6 +61,7 @@ function Tableau({ lignes, vide }: { lignes: Eleve[]; vide: string }) {
             <th scope="col" className="px-3 py-2 font-medium">Niveau</th>
             <th scope="col" className="px-3 py-2 font-medium">Inscrit le</th>
             <th scope="col" className="px-3 py-2 font-medium">Dernière connexion</th>
+            <th scope="col" className="px-3 py-2 font-medium">Accès (niveau · mois)</th>
             <th scope="col" className="px-3 py-2 font-medium">Cours achetés</th>
           </tr>
         </thead>
@@ -72,6 +88,9 @@ function Tableau({ lignes, vide }: { lignes: Eleve[]; vide: string }) {
               <td className="px-3 py-2">{nomNiveau(e.niveau)}</td>
               <td className="px-3 py-2">{date(e.inscrit_le)}</td>
               <td className="px-3 py-2">{date(e.derniere_connexion)}</td>
+              <td className="px-3 py-2">
+                {e.acces && e.acces.length > 0 ? e.acces.map((a) => <span key={a} className="block">{a}</span>) : '—'}
+              </td>
               <td className="px-3 py-2 tabular-nums">{e.nb_achats}</td>
             </tr>
           ))}
@@ -84,6 +103,9 @@ function Tableau({ lignes, vide }: { lignes: Eleve[]; vide: string }) {
 export default function Eleves() {
   const [eleves, setEleves] = useState<Eleve[]>([])
   const [recherche, setRecherche] = useState('')
+  const [fNiveau, setFNiveau] = useState('')
+  const [fMois, setFMois] = useState('')
+  const [cours, setCours] = useState<CoursMois[]>([])
   const [erreur, setErreur] = useState('')
   const [pret, setPret] = useState(false)
 
@@ -91,9 +113,18 @@ export default function Eleves() {
     let annule = false
     async function charger() {
       const { data, error } = await supabase.rpc('prof_eleves')
+      const { data: ac } = await supabase.rpc('prof_eleves_acces')
+      const { data: c } = await supabase.from('courses').select('id, title, niveau, mois').not('mois', 'is', null)
       if (annule) return
       if (error) setErreur(error.message)
-      setEleves((data as Eleve[]) || [])
+      const liste = (c as CoursMois[]) || []
+      const index = new Map(liste.map((x) => [x.id, x]))
+      const parEleve = new Map<string, string[]>()
+      for (const a of (ac as Acces[]) || []) parEleve.set(a.student_id, [...(parEleve.get(a.student_id) || []), a.course_id])
+      setCours(liste)
+      setEleves(
+        ((data as Eleve[]) || []).map((e) => ({ ...e, acces: resumeAcces(parEleve.get(e.id) || [], index), _ids: parEleve.get(e.id) || [] }) as Eleve),
+      )
       setPret(true)
     }
     charger()
@@ -104,11 +135,22 @@ export default function Eleves() {
 
   const filtres = useMemo(() => {
     const q = recherche.trim().toLowerCase()
-    if (!q) return eleves
-    return eleves.filter(
-      (e) => e.nom.toLowerCase().includes(q) || e.email.toLowerCase().includes(q) || (e.telephone || '').includes(q.replace(/[\s().-]/g, ''))
-    )
-  }, [eleves, recherche])
+    const index = new Map(cours.map((x) => [x.id, x]))
+    return eleves
+      .filter(
+        (e) => !q || e.nom.toLowerCase().includes(q) || e.email.toLowerCase().includes(q) || (e.telephone || '').includes(q.replace(/[\s().-]/g, ''))
+      )
+      .filter((e) => {
+        if (!fNiveau && !fMois) return true
+        const ids = ((e as Eleve & { _ids?: string[] })._ids) || []
+        return ids.some((id) => {
+          const c = index.get(id)
+          return !!c && (!fNiveau || c.niveau === fNiveau) && (!fMois || c.mois === Number(fMois))
+        })
+      })
+      .sort((a, b) => (ORDRE[a.niveau ?? ''] ?? 9) - (ORDRE[b.niveau ?? ''] ?? 9) || a.nom.localeCompare(b.nom, 'fr'))
+  }, [eleves, recherche, fNiveau, fMois, cours])
+  const moisDispo = Array.from(new Set(cours.map((c) => c.mois))).sort((a, b) => a - b)
 
   const avecAcces = filtres.filter((e) => e.nb_achats > 0)
   const sansAcces = filtres.filter((e) => e.nb_achats === 0)
@@ -145,10 +187,28 @@ export default function Eleves() {
                 className="champ-auth !py-2 w-72 max-w-full"
               />
             </label>
+            <label className="flex flex-col gap-1 text-sm">
+              Niveau
+              <select value={fNiveau} onChange={(e) => setFNiveau(e.target.value)} className="champ-auth !w-auto !py-2">
+                <option value="">Tous</option>
+                {LISTE_NIVEAUX.map((n) => (
+                  <option key={n.slug} value={n.slug}>{n.nom}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              Mois
+              <select value={fMois} onChange={(e) => setFMois(e.target.value)} className="champ-auth !w-auto !py-2">
+                <option value="">Tous</option>
+                {moisDispo.map((m) => (
+                  <option key={m} value={m}>Mois {m}</option>
+                ))}
+              </select>
+            </label>
             <div className="flex items-center gap-3">
               <p className="text-sm text-ardoise-texte" aria-live="polite">
                 {filtres.length} élève{filtres.length > 1 ? 's' : ''}
-                {recherche.trim() ? ` sur ${eleves.length}` : ''}
+                {recherche.trim() || fNiveau || fMois ? ` sur ${eleves.length}` : ''}
               </p>
               <button
                 type="button"

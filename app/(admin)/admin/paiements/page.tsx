@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { type CoursMois, NIVEAUX, ORDRE, classer, comparer, correspond } from '@/lib/classement'
 
 type Paiement = {
   id: string
@@ -18,14 +19,6 @@ type Paiement = {
 
 type Offert = { eleve: string; email: string | null; acces: string; offert_le: string }
 
-type CoursMois = { id: string; title: string; niveau: string; mois: number }
-
-const ORDRE: Record<string, number> = { debutant: 0, intermediaire: 1, avance: 2 }
-const NIVEAUX = [
-  { slug: 'debutant', nom: 'Débutant' },
-  { slug: 'intermediaire', nom: 'Intermédiaire' },
-  { slug: 'avance', nom: 'Avancé' },
-]
 
 const fcfa = (n: number) => `${Number(n).toLocaleString('fr-FR')} FCFA`
 const quand = (iso: string) =>
@@ -228,24 +221,6 @@ function DonnerAcces({ cours, onFini, offert = false }: { cours: CoursMois[]; on
   )
 }
 
-const NOM_NIVEAU: Record<string, string> = { debutant: 'Débutant', intermediaire: 'Intermédiaire', avance: 'Avancé' }
-const sans = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-
-type Classe = { niveau: string | null; mois: number | null; libelle: string }
-
-function classer(achat: string, cours: CoursMois[]): Classe {
-  const a = sans(achat)
-  const complet = a.match(/niveau\s+(debutant|intermediaire|avance)\s+complet/)
-  if (complet) {
-    return { niveau: complet[1], mois: null, libelle: `${NOM_NIVEAU[complet[1]]} · Niveau complet` }
-  }
-  const c = cours.find((x) => x.title === achat)
-  if (c) return { niveau: c.niveau, mois: c.mois, libelle: `${NOM_NIVEAU[c.niveau] ?? c.niveau} · Mois ${c.mois}` }
-  const niv = a.match(/debutant|intermediaire|avance/)?.[0] ?? null
-  const m = a.match(/mois\s*(\d+)/)
-  return { niveau: niv, mois: m ? Number(m[1]) : null, libelle: achat }
-}
-
 function TableauTraites({ traites, cours }: { traites: Paiement[]; cours: CoursMois[] }) {
   const [fNiveau, setFNiveau] = useState('')
   const [fMois, setFMois] = useState('')
@@ -254,15 +229,13 @@ function TableauTraites({ traites, cours }: { traites: Paiement[]; cours: CoursM
   const lignes = traites
     .map((p) => ({ p, c: classer(p.achat, cours) }))
     .filter(({ p, c }) => {
-      if (fNiveau && c.niveau !== fNiveau) return false
-      if (fMois === 'complet' ? c.mois !== null : fMois && c.mois !== Number(fMois)) return false
+      if (!correspond(c, fNiveau, fMois)) return false
       if (fStatut && p.status !== fStatut) return false
       return true
     })
     .sort(
       (x, y) =>
-        (ORDRE[x.c.niveau ?? ''] ?? 9) - (ORDRE[y.c.niveau ?? ''] ?? 9) ||
-        (x.c.mois ?? 99) - (y.c.mois ?? 99) ||
+        comparer(x.c, y.c) ||
         new Date(y.p.traite_le || y.p.declare_le).getTime() - new Date(x.p.traite_le || x.p.declare_le).getTime(),
     )
 
@@ -358,6 +331,85 @@ function TableauTraites({ traites, cours }: { traites: Paiement[]; cours: CoursM
   )
 }
 
+function TableauOfferts({ offerts, cours }: { offerts: Offert[]; cours: CoursMois[] }) {
+  const [fNiveau, setFNiveau] = useState('')
+  const [fMois, setFMois] = useState('')
+
+  const lignes = offerts
+    .map((o) => ({ o, c: classer(o.acces, cours) }))
+    .filter(({ c }) => correspond(c, fNiveau, fMois))
+    .sort((x, y) => comparer(x.c, y.c) || new Date(y.o.offert_le).getTime() - new Date(x.o.offert_le).getTime())
+
+  const moisDispo = Array.from(new Set(cours.map((c) => c.mois))).sort((a, b) => a - b)
+  const select = 'champ-auth !w-auto !py-2 font-normal'
+
+  return (
+    <div className="flex flex-col gap-3">
+      <h3 className="font-extrabold text-nuit">Accès offerts ({lignes.length}{lignes.length !== offerts.length ? ` sur ${offerts.length}` : ''})</h3>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          Niveau
+          <select value={fNiveau} onChange={(e) => setFNiveau(e.target.value)} className={select}>
+            <option value="">Tous</option>
+            {NIVEAUX.map((n) => (
+              <option key={n.slug} value={n.slug}>{n.nom}</option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          Mois
+          <select value={fMois} onChange={(e) => setFMois(e.target.value)} className={select}>
+            <option value="">Tous</option>
+            {moisDispo.map((m) => (
+              <option key={m} value={m}>Mois {m}</option>
+            ))}
+            <option value="complet">Niveau complet</option>
+          </select>
+        </label>
+        {(fNiveau || fMois) && (
+          <button onClick={() => { setFNiveau(''); setFMois('') }} className="rounded-xl border-2 border-line px-4 py-2 text-sm font-bold">
+            Effacer les filtres
+          </button>
+        )}
+      </div>
+      {lignes.length === 0 ? (
+        <p className="text-ardoise-texte">Aucun accès offert pour ces filtres.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-line">
+          <table className="w-full min-w-[40rem] text-left text-sm">
+            <thead className="bg-mist text-ardoise-texte">
+              <tr>
+                <th scope="col" className="px-3 py-2.5 font-semibold">N°</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Élève</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Email</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Niveau / Mois</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Date</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Heure</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lignes.map(({ o, c }, i) => (
+                <tr key={i} className="border-t border-line">
+                  <td className="px-3 py-2 tabular-nums text-ardoise-texte">{i + 1}</td>
+                  <th scope="row" className="px-3 py-2 font-medium">{o.eleve}</th>
+                  <td className="break-all px-3 py-2">{o.email || '—'}</td>
+                  <td className="px-3 py-2">{c.libelle}</td>
+                  <td className="whitespace-nowrap px-3 py-2">
+                    {new Date(o.offert_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                    {new Date(o.offert_le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function PagePaiements() {
   const [liste, setListe] = useState<Paiement[]>([])
   const [cours, setCours] = useState<CoursMois[]>([])
@@ -433,41 +485,7 @@ export default function PagePaiements() {
           Offrir un accès (gratuit)
         </h2>
         <DonnerAcces cours={cours} onFini={charger} offert />
-        {offerts.length > 0 && (
-          <div>
-            <h3 className="mb-2 font-extrabold text-nuit">Accès offerts ({offerts.length})</h3>
-            <div className="overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-line">
-              <table className="w-full min-w-[40rem] text-left text-sm">
-                <thead className="bg-mist text-ardoise-texte">
-                  <tr>
-                    <th scope="col" className="px-3 py-2.5 font-semibold">N°</th>
-                    <th scope="col" className="px-3 py-2.5 font-semibold">Élève</th>
-                    <th scope="col" className="px-3 py-2.5 font-semibold">Email</th>
-                    <th scope="col" className="px-3 py-2.5 font-semibold">Accès offert</th>
-                    <th scope="col" className="px-3 py-2.5 font-semibold">Date</th>
-                    <th scope="col" className="px-3 py-2.5 font-semibold">Heure</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {offerts.map((o, i) => (
-                    <tr key={i} className="border-t border-line">
-                      <td className="px-3 py-2 tabular-nums text-ardoise-texte">{offerts.length - i}</td>
-                      <th scope="row" className="px-3 py-2 font-medium">{o.eleve}</th>
-                      <td className="break-all px-3 py-2">{o.email || '—'}</td>
-                      <td className="px-3 py-2">{o.acces}</td>
-                      <td className="whitespace-nowrap px-3 py-2">
-                        {new Date(o.offert_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">
-                        {new Date(o.offert_le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+        {offerts.length > 0 && <TableauOfferts offerts={offerts} cours={cours} />}
       </section>
 
       <section aria-labelledby="pa-traites" className="flex flex-col gap-4">

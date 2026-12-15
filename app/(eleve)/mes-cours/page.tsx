@@ -43,6 +43,7 @@ export default function MesCours() {
       const { data: attente } = await supabase
         .from('orders')
         .select('id')
+        .eq('student_id', user.id)
         .eq('status', 'en_attente')
         .eq('provider', 'wave')
         .order('created_at', { ascending: false })
@@ -58,6 +59,7 @@ export default function MesCours() {
       const { data: enAttente } = await supabase
         .from('orders')
         .select('id, kind, niveau, amount, courses(title)')
+        .eq('student_id', user.id)
         .eq('status', 'en_attente')
         .eq('provider', 'manuel')
         .not('declare_le', 'is', null)
@@ -66,6 +68,7 @@ export default function MesCours() {
       const { data } = await supabase
         .from('purchases')
         .select('id, courses(id, title, niveau, mois)')
+        .eq('student_id', user.id)
         .eq('status', 'valide')
       const liste = ((data as unknown as Achat[]) || [])
         .filter((a) => a.courses)
@@ -78,7 +81,7 @@ export default function MesCours() {
       // Avancement par cours (lecture seule ; sans effet sur le reste si cela échoue)
       try {
         const { data: lec } = await supabase.from('lessons').select('id, course_id')
-        const { data: prog } = await supabase.from('progress').select('lesson_id').eq('completed', true)
+        const { data: prog } = await supabase.from('progress').select('lesson_id').eq('student_id', user.id).eq('completed', true)
         const faites = new Set(((prog as { lesson_id: string }[]) || []).map((p) => p.lesson_id))
         const par: Record<string, Avancement> = {}
         for (const l of (lec as { id: string; course_id: string }[]) || []) {

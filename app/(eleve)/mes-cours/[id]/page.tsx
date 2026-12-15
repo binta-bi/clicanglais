@@ -32,9 +32,13 @@ function Lecteur() {
         .order('position')
       setLessons((data as Lesson[]) || [])
 
+      const {
+        data: { user: moi },
+      } = await supabase.auth.getUser()
       const { data: prog } = await supabase
         .from('progress')
         .select('lesson_id')
+        .eq('student_id', moi?.id ?? '')
         .eq('completed', true)
       setVues((prog || []).map((p) => p.lesson_id))
       setLoading(false)

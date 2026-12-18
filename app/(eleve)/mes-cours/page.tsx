@@ -207,7 +207,7 @@ export default function MesCours() {
               href="/direct"
               className="rounded-2xl bg-white p-5 font-bold text-nuit ring-1 ring-nuit/10 transition-shadow hover:shadow-md"
             >
-              Cours en direct et rediffusions →
+              Cours en direct →
             </Link>
           </div>
         )}

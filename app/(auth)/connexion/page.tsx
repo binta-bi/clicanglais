@@ -35,8 +35,8 @@ export default function Connexion() {
     <AuthShell
       photo="/apprenant.jpg"
       titre="Content de te revoir"
-      accroche="Retrouve tes cours, tes replays et le club de ton niveau."
-      puces={['Cours en direct de 20h à 21h30', 'Replay de chaque séance', 'Le club pour pratiquer avec les autres élèves']}
+      accroche="Retrouve tes cours, tes vidéos et le club de ton niveau."
+      puces={['Cours en direct de 20h à 21h30', 'Cours vidéo dans Mes cours', 'Le club pour pratiquer avec les autres élèves']}
     >
       <AuthCarte>
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">

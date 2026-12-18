@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { idYoutube } from '@/lib/youtube'
+import { lienSur } from '@/lib/liens'
 
 type Seance = {
   id: string
@@ -11,7 +11,6 @@ type Seance = {
   starts_at: string
   ends_at: string
   join_url: string | null
-  replay_url: string | null
   courses: { title: string } | null
 }
 
@@ -36,7 +35,6 @@ function dans(ms: number) {
   return `dans ${j} jour${j > 1 ? 's' : ''}`
 }
 
-const estVideo = (url: string) => /\.(mp4|webm)(\?|#|$)/i.test(url)
 
 export default function Direct() {
   const router = useRouter()
@@ -57,7 +55,7 @@ export default function Direct() {
       // La base ne renvoie que les séances des cours achetés par cet élève
       const { data } = await supabase
         .from('live_sessions')
-        .select('id, title, starts_at, ends_at, join_url, replay_url, courses(title)')
+        .select('id, title, starts_at, ends_at, join_url, courses(title)')
         .order('starts_at')
       if (annule) return
       setSeances((data as unknown as Seance[]) || [])
@@ -84,17 +82,13 @@ export default function Direct() {
   }
 
   const aVenir = seances.filter((s) => new Date(s.ends_at).getTime() >= maintenant)
-  const passees = seances
-    .filter((s) => new Date(s.ends_at).getTime() < maintenant && s.replay_url)
-    .reverse()
-
   const prochaine = aVenir[0]
 
   return (
     <div className="hero-ivoire min-h-[calc(100dvh-4.2rem)]">
     <div className="mx-auto max-w-3xl px-5 py-10 sm:py-14">
       <h1 className="text-3xl font-extrabold tracking-tight text-nuit sm:text-4xl">Cours en direct</h1>
-      <p className="mt-2 text-lg text-ardoise-texte">Les séances et les rediffusions des cours que tu as achetés.</p>
+      <p className="mt-2 text-lg text-ardoise-texte">Les séances en direct des cours que tu as achetés. Les cours en vidéo sont dans Mes cours.</p>
 
       {seances.length === 0 && (
         <div className="mt-8 rounded-3xl bg-white p-6 ring-1 ring-nuit/10">
@@ -140,7 +134,7 @@ export default function Direct() {
                   {enCours && <p className="mt-1 font-bold text-brand-dark">En cours maintenant</p>}
                   <div className="mt-3">
                     {s.join_url && ouvert ? (
-                      <a href={s.join_url} target="_blank" rel="noopener noreferrer" className="btn-hero">
+                      <a href={lienSur(s.join_url) ?? '#'} target="_blank" rel="noopener noreferrer" className="btn-hero">
                         Rejoindre la séance
                       </a>
                     ) : (
@@ -154,46 +148,6 @@ export default function Direct() {
                 </li>
               )
             })}
-          </ul>
-        </section>
-      )}
-
-      {passees.length > 0 && (
-        <section className="mt-10" aria-labelledby="titre-replays">
-          <h2 id="titre-replays" className="text-xl font-extrabold text-nuit">
-            Rediffusions
-          </h2>
-          <ul className="mt-3 flex flex-col gap-4">
-            {passees.map((s) => (
-              <li key={s.id} className="rounded-3xl bg-white p-5 ring-1 ring-nuit/10">
-                <p className="text-sm text-ardoise-texte">{s.courses?.title}</p>
-                <p className="text-lg font-extrabold text-nuit">{s.title}</p>
-                <p className="mt-1 first-letter:uppercase">{quand(s.starts_at)}</p>
-                {s.replay_url && idYoutube(s.replay_url) ? (
-                  <div className="mt-3 aspect-video w-full overflow-hidden rounded-2xl bg-black">
-                    <iframe
-                      src={`https://www.youtube-nocookie.com/embed/${idYoutube(s.replay_url)}?rel=0`}
-                      title={s.title}
-                      allow="encrypted-media; picture-in-picture; fullscreen"
-                      allowFullScreen
-                      className="size-full"
-                    />
-                  </div>
-                ) : s.replay_url && estVideo(s.replay_url) ? (
-                  <video
-                    src={s.replay_url}
-                    controls
-                    controlsList="nodownload"
-                    onContextMenu={(e) => e.preventDefault()}
-                    className="mt-3 w-full rounded-2xl bg-black"
-                  />
-                ) : (
-                  <a href={s.replay_url ?? '#'} target="_blank" rel="noopener noreferrer" className="btn-secondary mt-3">
-                    Revoir la séance
-                  </a>
-                )}
-              </li>
-            ))}
           </ul>
         </section>
       )}

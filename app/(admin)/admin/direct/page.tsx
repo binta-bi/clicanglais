@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { lienSur } from '@/lib/liens'
 
 type Cours = { id: string; title: string }
 type Seance = {
@@ -10,7 +11,6 @@ type Seance = {
   starts_at: string
   ends_at: string
   join_url: string | null
-  replay_url: string | null
   courses: { title: string } | null
 }
 
@@ -37,7 +37,6 @@ const DUREES = [60, 90, 120, 150, 180]
 export default function AdminDirect() {
   const [cours, setCours] = useState<Cours[]>([])
   const [seances, setSeances] = useState<Seance[]>([])
-  const [replays, setReplays] = useState<Record<string, string>>({})
   const [courseId, setCourseId] = useState('')
   const [titre, setTitre] = useState('Séance en direct')
   const [debut, setDebut] = useState('')
@@ -59,12 +58,11 @@ export default function AdminDirect() {
     setCours((c as Cours[]) || [])
     const { data } = await supabase
       .from('live_sessions')
-      .select('id, course_id, title, starts_at, ends_at, join_url, replay_url, courses(title)')
+      .select('id, course_id, title, starts_at, ends_at, join_url, courses(title)')
       .order('starts_at', { ascending: false })
     const liste = (data as unknown as Seance[]) || []
     setSeances(liste)
     setMaintenant(Date.now())
-    setReplays(Object.fromEntries(liste.map((s) => [s.id, s.replay_url ?? ''])))
   }, [])
 
   useEffect(() => {
@@ -82,6 +80,10 @@ export default function AdminDirect() {
     const d = new Date(debut)
     if (Number.isNaN(d.getTime())) {
       setMessage('Indique la date et l’heure de début.')
+      return
+    }
+    if (lien.trim() && !lienSur(lien)) {
+      setMessage('Le lien du direct doit commencer par https://')
       return
     }
     setEnvoi(true)
@@ -122,16 +124,6 @@ export default function AdminDirect() {
     setDuree(Math.round((new Date(s.ends_at).getTime() - new Date(s.starts_at).getTime()) / 60000))
     setLien(s.join_url ?? '')
     formulaire.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
-  async function enregistrerReplay(s: Seance) {
-    setMessage('')
-    const { error } = await supabase
-      .from('live_sessions')
-      .update({ replay_url: replays[s.id]?.trim() || null })
-      .eq('id', s.id)
-    if (error) setMessage(error.message)
-    else charger()
   }
 
   async function supprimer(s: Seance) {
@@ -213,7 +205,6 @@ export default function AdminDirect() {
                   <p className="text-sm text-ardoise-texte">{s.courses?.title}</p>
                   <p className="font-bold">{s.title}</p>
                   <p className="first-letter:uppercase">{quand(s.starts_at)}</p>
-                  {finie && !s.replay_url && <p className="text-sm text-[#e8652d]">Séance terminée : ajoute la rediffusion.</p>}
                 </div>
                 <div className="flex gap-2">
                   <button
@@ -227,19 +218,6 @@ export default function AdminDirect() {
                     Supprimer
                   </button>
                 </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <input
-                  type="url"
-                  aria-label={`Lien de la rediffusion pour ${s.title}`}
-                  placeholder="Lien de la rediffusion (https://...)"
-                  value={replays[s.id] ?? ''}
-                  onChange={(e) => setReplays((r) => ({ ...r, [s.id]: e.target.value }))}
-                  className={`${champ} flex-1 min-w-48`}
-                />
-                <button onClick={() => enregistrerReplay(s)} className="rounded-full border-2 border-line bg-white px-4 py-1.5 font-semibold text-nuit hover:border-royal">
-                  Enregistrer
-                </button>
               </div>
             </div>
           )

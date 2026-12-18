@@ -59,8 +59,8 @@ const atouts = [
     icone: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
   },
   {
-    titre: 'Replays cliquables',
-    texte: 'Chaque séance est enregistrée avec sa transcription. Clique sur une phrase pour revenir à ce moment de la vidéo.',
+    titre: 'Cours vidéo à revoir',
+    texte: 'Les cours en vidéo t’attendent dans Mes cours : tu les regardes quand tu veux, autant de fois que tu veux.',
     icone: '<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/>',
   },
   {
@@ -147,7 +147,7 @@ export default function Accueil() {
           <div>
             <p className="h-monte hero-pastille">
               <span className="size-2 rounded-full bg-cuivre" aria-hidden="true" />
-              Cours d’anglais en direct, avec replays
+              Cours d’anglais en direct et en vidéo
             </p>
             <h1
               className="h-monte mt-6 text-balance text-[2.1rem] font-extrabold leading-[1.07] tracking-[-0.025em] text-nuit sm:text-5xl lg:text-[3.8rem]"
@@ -184,7 +184,7 @@ export default function Accueil() {
               className="h-monte mt-6 hidden flex-wrap md:flex gap-x-6 gap-y-2 border-t border-nuit/10 pt-5 text-sm font-semibold text-nuit"
               style={retard('0.5s')}
             >
-              {['Test de niveau gratuit', 'Paiement par Wave', 'Replay de chaque séance'].map((t) => (
+              {['Test de niveau gratuit', 'Paiement par Wave', 'Cours vidéo dans Mes cours'].map((t) => (
                 <li key={t} className="flex items-center gap-2">
                   <Coche className="!mt-0 size-4 text-cuivre" />
                   {t}
@@ -218,11 +218,11 @@ export default function Accueil() {
               <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 text-cuivre" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                 <path d="m5 10.5 3.5 3.5L15 6.5" />
               </svg>
-              Replay disponible
+              Cours vidéo disponibles
             </p>
           </div>
           <ul className="h-monte flex flex-wrap gap-x-5 gap-y-2 px-1 text-sm font-semibold text-nuit md:hidden" style={retard('0.5s')}>
-            {['Test de niveau gratuit', 'Paiement par Wave', 'Replay de chaque séance'].map((t) => (
+            {['Test de niveau gratuit', 'Paiement par Wave', 'Cours vidéo dans Mes cours'].map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <Coche className="!mt-0 size-4 text-cuivre" />
                 {t}
@@ -336,12 +336,12 @@ export default function Accueil() {
       <section aria-labelledby="titre-lecon" className="bg-mist py-16 md:py-24">
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 md:grid-cols-2 md:gap-16">
           <div className="reveal">
-            <p className="text-sm font-bold uppercase tracking-widest text-brand-deep">Les replays</p>
+            <p className="text-sm font-bold uppercase tracking-widest text-brand-deep">Les cours vidéo</p>
             <h2 id="titre-lecon" className="mt-2 text-balance text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-[2.75rem] lg:leading-[1.1]">
-              Revois chaque séance, phrase par phrase
+              Revois chaque cours, phrase par phrase
             </h2>
             <p className="mt-4 text-lg leading-relaxed text-ink/75">
-              Chaque cours est enregistré avec sa transcription. Tu cliques sur une phrase et la vidéo revient
+              Chaque cours vidéo est accompagné de sa transcription. Tu cliques sur une phrase et la vidéo revient
               exactement à ce moment : idéal pour réviser, répéter et retenir.
             </p>
           </div>
@@ -535,7 +535,7 @@ export default function Accueil() {
               Clic<span className="text-brand">Anglais</span>
             </p>
             <p className="mt-2 max-w-sm leading-relaxed">
-              Cours d’anglais en direct, replays et exercices, pour tous les niveaux.
+              Cours d’anglais en direct, en vidéo et exercices, pour tous les niveaux.
             </p>
           </div>
           <nav aria-label="Pied de page" className="flex flex-col gap-2 text-sm font-medium">

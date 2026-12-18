@@ -6,7 +6,7 @@ import Header from '@/components/Header'
 export const metadata: Metadata = {
   title: 'ClicAnglais',
   description:
-    'Cours d’anglais en direct, avec replays et transcriptions cliquables. Trois niveaux, du Débutant à l’Avancé.',
+    'Cours d’anglais en direct, avec cours vidéo et transcriptions cliquables. Trois niveaux, du Débutant à l’Avancé.',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

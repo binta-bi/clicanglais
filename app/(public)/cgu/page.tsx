@@ -44,10 +44,10 @@ export default function PageCgu() {
           </li>
           <li>
             Les cours sont dispensés en direct. En cas d’annulation ou de report d’une séance, celle-ci est reprogrammée
-            ou rendue accessible en replay.
+            ou remplacée par un cours vidéo disponible dans Mes cours.
           </li>
           <li>
-            Les replays sont accessibles aux utilisateurs ayant acheté le cours concerné, pendant la durée indiquée sur
+            Les cours vidéo sont accessibles aux utilisateurs ayant acheté le cours concerné, pendant la durée indiquée sur
             la page du cours. À défaut d’indication, l’accès est maintenu jusqu’à trente jours après la fin du niveau.
           </li>
           <li>L’éditeur peut adapter le contenu, le calendrier et les outils pédagogiques afin d’améliorer le service.</li>
@@ -106,7 +106,7 @@ export default function PageCgu() {
         <h2>7. Comportements interdits</h2>
         <p>Il est interdit de :</p>
         <ul>
-          <li>partager ses identifiants, les liens de cours ou les replays ;</li>
+          <li>partager ses identifiants, les liens de cours ou les vidéos ;</li>
           <li>enregistrer, copier, publier ou revendre les cours et les vidéos ;</li>
           <li>tenir des propos injurieux, harceler d’autres utilisateurs ou perturber les cours ;</li>
           <li>fournir de fausses informations ou utiliser le compte d’un tiers.</li>
@@ -128,7 +128,7 @@ export default function PageCgu() {
       <section>
         <h2>9. Enregistrement des séances</h2>
         <p>
-          Les cours en direct sont enregistrés afin de produire des replays. En y participant, l’utilisateur consent à
+          Les cours en direct peuvent être enregistrés afin de produire des cours vidéo. En y participant, l’utilisateur consent à
           ce que sa voix, ses interventions et, le cas échéant, son image y figurent. Il peut désactiver sa caméra et son
           microphone.
         </p>

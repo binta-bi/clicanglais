@@ -33,6 +33,10 @@ export default function Inscription() {
       setErreur('Numéro WhatsApp invalide. Choisis ton pays et écris ton numéro.')
       return
     }
+    if (password.length < 8) {
+      setErreur('Le mot de passe doit contenir au moins 8 caractères.')
+      return
+    }
     if (!accepte) {
       setErreur('Pour créer ton compte, coche la case d’acceptation des conditions d’utilisation.')
       return
@@ -124,8 +128,8 @@ export default function Inscription() {
               required
             />
           </Champ>
-          <Champ id="mdp" label="Mot de passe" aide="6 caractères minimum.">
-            <ChampMotDePasse id="mdp" value={password} onChange={setPassword} minLength={6} autoComplete="new-password" />
+          <Champ id="mdp" label="Mot de passe" aide="8 caractères minimum.">
+            <ChampMotDePasse id="mdp" value={password} onChange={setPassword} minLength={8} autoComplete="new-password" />
           </Champ>
           {erreur && <MessageErreur>{erreur}</MessageErreur>}
           {message && (

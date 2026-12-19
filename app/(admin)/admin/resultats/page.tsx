@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { champCsv } from '@/lib/csv'
 
 type Resultat = {
   type: 'test' | 'evaluation'
@@ -54,7 +55,7 @@ function mention(p: number, s: number[]) {
 }
 
 function telecharger(nom: string, lignes: (string | number)[][]) {
-  const champ = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
+  const champ = champCsv
   const contenu = '﻿' + lignes.map((l) => l.map(champ).join(';')).join('\r\n')
   const url = URL.createObjectURL(new Blob([contenu], { type: 'text/csv;charset=utf-8' }))
   const a = document.createElement('a')

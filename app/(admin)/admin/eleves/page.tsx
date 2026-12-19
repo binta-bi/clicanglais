@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { champCsv } from '@/lib/csv'
 import { type CoursMois, NIVEAUX as LISTE_NIVEAUX, ORDRE, NOM_NIVEAU } from '@/lib/classement'
 
 type Eleve = {
@@ -33,19 +34,29 @@ function resumeAcces(ids: string[], cours: Map<string, CoursMois>) {
 const date = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Jamais'
 
-// Le numéro est écrit sous forme ="+225..." pour qu'Excel le garde tel quel (sans le transformer en nombre)
-const tel = (t: string | null) => (t ? `="${t}"` : '')
+// Le numéro est écrit sous forme ="+225..." pour qu'Excel le garde tel quel (sans le transformer en nombre).
+// Seulement si c'est bien un numéro : sinon le texte est neutralisé comme les autres cellules.
+const telCsv = (t: string | null) => (t && /^\+?[0-9]{6,20}$/.test(t) ? `"=""${t}"""` : champCsv(t ?? ''))
 
 function csv(eleves: Eleve[]) {
-  const champ = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
   const lignes = [
-    ['Nom', 'Email', 'Téléphone WhatsApp', 'Niveau', 'Inscrit le', 'Dernière connexion', 'Accès (niveau · mois)', 'Cours achetés', 'Statut'].map(champ).join(';'),
+    ['Nom', 'Email', 'Téléphone WhatsApp', 'Niveau', 'Inscrit le', 'Dernière connexion', 'Accès (niveau · mois)', 'Cours achetés', 'Statut'].map(champCsv).join(';'),
     ...eleves.map((e) =>
-      [e.nom, e.email, tel(e.telephone), nomNiveau(e.niveau), date(e.inscrit_le), date(e.derniere_connexion), (e.acces || []).join(' | '), e.nb_achats, e.nb_achats > 0 ? 'Élève' : 'Inscrit'].map(champ).join(';')
+      [
+        champCsv(e.nom),
+        champCsv(e.email),
+        telCsv(e.telephone),
+        champCsv(nomNiveau(e.niveau)),
+        champCsv(date(e.inscrit_le)),
+        champCsv(date(e.derniere_connexion)),
+        champCsv((e.acces || []).join(' | ')),
+        champCsv(e.nb_achats),
+        champCsv(e.nb_achats > 0 ? 'Élève' : 'Inscrit'),
+      ].join(';')
     ),
   ]
   // BOM + point-virgule : Excel en français ouvre le fichier correctement
-  return '﻿' + lignes.join('\r\n')
+  return '\ufeff' + lignes.join('\r\n')
 }
 
 function Tableau({ lignes, vide }: { lignes: Eleve[]; vide: string }) {
